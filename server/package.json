@@ -1,0 +1,21 @@
+{
+  "name": "applypilot-ai-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Express + Groq backend for ApplyPilot AI",
+  "type": "module",
+  "main": "src/index.js",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "node --watch src/index.js",
+    "start": "node src/index.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^5.0.1",
+    "groq-sdk": "^0.12.0"
+  }
+}

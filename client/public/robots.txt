@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+# ApplyPilot AI — client-side app. All routes are served from index.html.

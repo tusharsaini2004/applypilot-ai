@@ -1,0 +1,236 @@
+@import 'tailwindcss';
+
+/* ---------------------------------------------------------------------------
+   Class-based dark mode. ThemeProvider toggles `.dark` on <html>.
+--------------------------------------------------------------------------- */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ---------------------------------------------------------------------------
+   Static design tokens (Tailwind v4 CSS-first config).
+--------------------------------------------------------------------------- */
+@theme {
+  --font-sans:
+    'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto,
+    'Helvetica Neue', Arial, sans-serif;
+
+  --color-brand-50: #eef2ff;
+  --color-brand-100: #e0e7ff;
+  --color-brand-200: #c7d2fe;
+  --color-brand-300: #a5b4fc;
+  --color-brand-400: #818cf8;
+  --color-brand-500: #6366f1;
+  --color-brand-600: #4f46e5;
+  --color-brand-700: #4338ca;
+  --color-brand-800: #3730a3;
+  --color-brand-900: #312e81;
+
+  --shadow-card: 0 1px 2px 0 rgb(15 23 42 / 0.04), 0 1px 3px 0 rgb(15 23 42 / 0.06);
+  --shadow-pop: 0 14px 34px -14px rgb(15 23 42 / 0.3);
+  --shadow-glow: 0 0 0 1px rgb(99 102 241 / 0.18), 0 18px 50px -20px rgb(79 70 229 / 0.45);
+
+  /* Entrance / ambient animations. */
+  --animate-fade-in: ap-fade-in 0.45s ease both;
+  --animate-fade-up: ap-fade-up 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+  --animate-scale-in: ap-scale-in 0.22s ease-out both;
+  --animate-float: ap-float 7s ease-in-out infinite;
+  --animate-shimmer: ap-shimmer 1.6s infinite;
+
+  @keyframes ap-fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes ap-fade-up {
+    from { opacity: 0; transform: translateY(14px); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes ap-scale-in {
+    from { opacity: 0; transform: scale(0.96); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes ap-float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-12px); }
+  }
+  @keyframes ap-shimmer {
+    100% { transform: translateX(100%); }
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Semantic surface/text tokens. Declared with `inline` so utilities reference
+   the live CSS variable and flip instantly when `.dark` is applied.
+--------------------------------------------------------------------------- */
+@theme inline {
+  --color-canvas: var(--ap-canvas);
+  --color-surface: var(--ap-surface);
+  --color-surface-muted: var(--ap-surface-muted);
+  --color-line: var(--ap-line);
+  --color-line-strong: var(--ap-line-strong);
+  --color-ink: var(--ap-ink);
+  --color-ink-strong: var(--ap-ink-strong);
+  --color-ink-muted: var(--ap-ink-muted);
+  --color-ink-subtle: var(--ap-ink-subtle);
+  --color-track: var(--ap-track);
+}
+
+:root {
+  --ap-canvas: #f5f6fb;
+  --ap-surface: #ffffff;
+  --ap-surface-muted: #f1f5f9;
+  --ap-line: #e6eaf1;
+  --ap-line-strong: #cbd5e1;
+  --ap-ink: #334155;
+  --ap-ink-strong: #0f172a;
+  --ap-ink-muted: #64748b;
+  --ap-ink-subtle: #94a3b8;
+  --ap-track: #e2e8f0;
+  color-scheme: light;
+}
+
+.dark {
+  --ap-canvas: #070b16;
+  --ap-surface: #0e1626;
+  --ap-surface-muted: #17223a;
+  --ap-line: #1e293b;
+  --ap-line-strong: #334155;
+  --ap-ink: #cbd5e1;
+  --ap-ink-strong: #f8fafc;
+  --ap-ink-muted: #94a3b8;
+  --ap-ink-subtle: #64748b;
+  --ap-track: #1e293b;
+  color-scheme: dark;
+}
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    @apply bg-canvas font-sans text-ink;
+    margin: 0;
+    transition: background-color 0.25s ease, color 0.25s ease;
+  }
+
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  :focus-visible {
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  /* Skeleton / shimmer loading blocks. */
+  .skeleton {
+    position: relative;
+    overflow: hidden;
+    background-color: var(--ap-track);
+    border-radius: 0.5rem;
+  }
+
+  .skeleton::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background-image: linear-gradient(
+      90deg,
+      transparent,
+      rgb(255 255 255 / 0.35),
+      transparent
+    );
+    animation: ap-shimmer 1.6s infinite;
+  }
+
+  .dark .skeleton::after {
+    background-image: linear-gradient(
+      90deg,
+      transparent,
+      rgb(148 163 184 / 0.16),
+      transparent
+    );
+  }
+
+  .scrollbar-thin {
+    scrollbar-width: thin;
+    scrollbar-color: var(--ap-line-strong) transparent;
+  }
+
+  .scrollbar-thin::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  .scrollbar-thin::-webkit-scrollbar-thumb {
+    background-color: var(--ap-line-strong);
+    border-radius: 9999px;
+  }
+
+  /* Premium surface helpers. */
+  .brand-gradient {
+    background-image: linear-gradient(135deg, #4f46e5 0%, #6366f1 55%, #818cf8 100%);
+  }
+
+  .text-gradient {
+    background-image: linear-gradient(120deg, #4f46e5, #0ea5e9);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  .dark .text-gradient {
+    background-image: linear-gradient(120deg, #a5b4fc, #7dd3fc);
+  }
+
+  .glass {
+    background-color: color-mix(in srgb, var(--ap-surface) 80%, transparent);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+  }
+
+  /* Shared keyboard-focus ring used by interactive controls. */
+  .focus-ring {
+    outline: 2px solid transparent;
+    outline-offset: 2px;
+  }
+
+  .focus-ring:focus-visible {
+    outline-color: var(--color-brand-500);
+  }
+
+  .card-hover {
+    transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+  }
+
+  .card-hover:hover {
+    transform: translateY(-3px);
+    box-shadow: var(--shadow-pop);
+  }
+}
+
+@layer utilities {
+  .anim-delay-1 { animation-delay: 60ms; }
+  .anim-delay-2 { animation-delay: 120ms; }
+  .anim-delay-3 { animation-delay: 180ms; }
+  .anim-delay-4 { animation-delay: 240ms; }
+  .anim-delay-5 { animation-delay: 300ms; }
+  .anim-delay-6 { animation-delay: 360ms; }
+}
+
+/* Respect users who prefer reduced motion. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
