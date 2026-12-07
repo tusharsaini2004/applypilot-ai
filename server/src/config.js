@@ -1,4 +1,14 @@
-import 'dotenv/config';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import dotenv from 'dotenv';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+// Load `server/.env` relative to this file so the server works no matter which
+// directory it is started from (e.g. `npm start` from the repo root). Real
+// environment variables (Replit Secrets, host env) always take precedence —
+// dotenv never overwrites an existing variable.
+dotenv.config({ path: path.resolve(__dirname, '../.env') });
 
 /**
  * Values that mean "the user has not actually set a key yet".

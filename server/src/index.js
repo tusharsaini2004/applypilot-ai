@@ -3,10 +3,13 @@ import { config, isGroqConfigured } from './config.js';
 
 const app = createApp();
 
-const server = app.listen(config.port, () => {
-  const configured = isGroqConfigured() ? 'yes' : 'NO — set GROQ_API_KEY in server/.env';
+// Bind to 0.0.0.0 so the server is reachable from outside the container (Replit,
+// Docker, PaaS). The port comes from PORT (Replit sets this automatically).
+const server = app.listen(config.port, '0.0.0.0', () => {
+  const configured = isGroqConfigured() ? 'yes' : 'NO — set GROQ_API_KEY (Replit Secret / server/.env)';
   console.log('');
-  console.log(`  ApplyPilot AI API running at http://localhost:${config.port}`);
+  console.log(`  ApplyPilot AI listening on 0.0.0.0:${config.port}`);
+  console.log(`  Local URL:             http://localhost:${config.port}`);
   console.log(`  Health check:          http://localhost:${config.port}/api/health`);
   console.log(`  Allowed client origin: ${config.clientOrigin}`);
   console.log(`  Groq configured:       ${configured}`);

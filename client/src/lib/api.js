@@ -2,8 +2,17 @@
  * Tiny fetch wrapper around the ApplyPilot AI backend.
  * Unwraps the `{ ok, data }` / `{ ok, error }` envelope and throws an Error
  * (with `.code` and `.status`) on failure so pages can render an ERROR state.
+ *
+ * API base URL:
+ * - In production the React build is served by the Express backend on the same
+ *   origin, so requests use a relative URL (empty base → same origin).
+ * - In local development it falls back to the dev API port.
+ * An explicit `VITE_API_URL` always wins (for split frontend/backend hosting).
  */
-const BASE_URL = (import.meta.env.VITE_API_URL || 'http://localhost:8788').replace(/\/$/, '');
+const configuredBaseUrl = import.meta.env.VITE_API_URL;
+const BASE_URL = (
+  configuredBaseUrl ?? (import.meta.env.PROD ? '' : 'http://localhost:8788')
+).replace(/\/$/, '');
 
 /**
  * Client-side request timeout. Sits just above the server's own request timeout
@@ -33,7 +42,7 @@ async function request(path, { method = 'GET', body, signal } = {}) {
     const error = new Error(
       timedOut
         ? 'The request timed out. The AI may be busy — please try again.'
-        : 'Could not reach the API. Make sure the backend is running on ' + BASE_URL + '.',
+        : 'Could not reach the API' + (BASE_URL ? '. Make sure the backend is running on ' + BASE_URL + '.' : '.'),
     );
     error.code = timedOut ? 'TIMEOUT' : 'NETWORK_ERROR';
     throw error;

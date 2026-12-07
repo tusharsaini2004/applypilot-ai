@@ -1,3 +1,6 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import express from 'express';
 import cors from 'cors';
 import { config } from './config.js';
@@ -9,6 +12,12 @@ import { createRateLimiter } from './lib/rateLimit.js';
 
 /** AI routes call a paid upstream (Groq), so they get a stricter limit. */
 const AI_PATHS = ['/api/analyze', '/api/match', '/api/cover-letter', '/api/interview'];
+
+/** Absolute path to the built React client, served in production. */
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const clientDist = path.resolve(__dirname, '../../client/dist');
+const clientIndex = path.join(clientDist, 'index.html');
+const hasClientBuild = fs.existsSync(clientIndex);
 
 /**
  * Build the Express app. Kept separate from index.js so it can be imported by
@@ -64,7 +73,41 @@ export function createApp() {
   // All API routes live under /api.
   app.use('/api', api);
 
-  // Unknown route -> 404 envelope.
+  // 6. Serve the React production build (when present) from the same origin, so
+  //    a single process hosts both the SPA and the API. In local development the
+  //    client is served by Vite instead, so this block is simply skipped.
+  if (hasClientBuild) {
+    app.use(
+      express.static(clientDist, {
+        index: false,
+        setHeaders(res, filePath) {
+          // Hashed asset filenames are immutable; index.html must never be cached.
+          if (filePath.endsWith('index.html')) {
+            res.setHeader('Cache-Control', 'no-cache');
+          } else {
+            res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+          }
+        },
+      }),
+    );
+  }
+
+  // 7. Unknown /api route -> JSON 404 envelope (never the SPA HTML).
+  app.use('/api', (req, res) => {
+    fail(res, new ApiError('NOT_FOUND', `Route ${req.method} ${req.path} not found.`, 404));
+  });
+
+  // 8. SPA fallback: any other GET/HEAD serves the React index.html so
+  //    client-side routes (e.g. /dashboard) work on refresh and deep links.
+  if (hasClientBuild) {
+    app.use((req, res, next) => {
+      if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+      res.setHeader('Cache-Control', 'no-cache');
+      res.sendFile(clientIndex);
+    });
+  }
+
+  // 9. Everything else -> 404 envelope.
   app.use((req, res) => {
     fail(res, new ApiError('NOT_FOUND', `Route ${req.method} ${req.path} not found.`, 404));
   });

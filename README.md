@@ -72,6 +72,8 @@ SVG/CSS to keep the bundle lean.
 
 ```
 applypilot-ai-groq/
+├── package.json                 # Root: single install/build/start commands
+├── .replit                      # Replit run + deployment config
 ├── client/                      # React + Vite frontend
 │   ├── public/                  # favicon, robots.txt, SPA _redirects
 │   ├── vercel.json              # Vercel deploy config (SPA rewrites)
@@ -90,14 +92,14 @@ applypilot-ai-groq/
 │   ├── .env.example
 │   └── package.json
 │
-└── server/                      # Express API
+└── server/                      # Express API (+ serves the built client in prod)
     ├── src/
-    │   ├── lib/                 # errors, http helpers, groq client, normalise
+    │   ├── lib/                 # errors, http helpers, groq client, normalise, security, rate limit
     │   ├── routes/              # health, analyze, match, coverLetter, interview
-    │   ├── app.js               # Express app factory
+    │   ├── app.js               # Express app factory (+ static SPA serving)
     │   ├── config.js            # Env config + isGroqConfigured()
     │   ├── prompts.js           # All AI prompt builders
-    │   └── index.js             # Server bootstrap
+    │   └── index.js             # Server bootstrap (binds 0.0.0.0 / PORT)
     ├── .env.example
     └── package.json
 ```
@@ -220,7 +222,7 @@ The Express API ships with defence-in-depth defaults (all dependency-free):
 
 | Control                 | Default                                             | Env var                              |
 | ----------------------- | --------------------------------------------------- | ------------------------------------ |
-| Security headers        | CSP, HSTS, `X-Frame-Options`, `nosniff`, COOP/CORP…  | —                                    |
+| Security headers        | CSP (strict for `/api`, SPA-aware for the app), HSTS, `X-Frame-Options`, `nosniff`, COOP/CORP… | —          |
 | Rate limit (all API)    | 120 requests / 60 s per IP                          | `RATE_LIMIT_MAX`, `RATE_LIMIT_WINDOW_MS` |
 | Rate limit (AI routes)  | 20 requests / 60 s per IP                           | `AI_RATE_LIMIT_MAX`                  |
 | Request body cap        | 1 MB                                                | —                                    |
@@ -262,6 +264,15 @@ with a "Demo" badge) via the **"Load demo data"** button. Click **"Clear all"** 
 
 ## Available scripts
 
+**Repository root** (convenience wrappers — install, build and run everything from the top level)
+
+```bash
+npm install          # installs root, server and client deps (via postinstall)
+npm run build        # builds the React client into client/dist
+npm start            # runs the Express server (serves the API + client/dist)
+npm run start:prod   # build + start in one command (used by Replit)
+```
+
 **Backend**
 
 ```bash
@@ -283,8 +294,60 @@ npm run lint      # ESLint
 ## Deploying publicly
 
 The app is a **static frontend + a small Node API**, so you can host the two parts independently.
+It also ships with everything needed to run as **one container on Replit** (the Express backend
+serves the built React app), which is the fastest way to get a public URL.
 
-### Frontend (static hosting)
+### Replit (single container)
+
+In this setup the **Express backend serves both the API and the production React build** on one
+port, and the client calls the API with **relative URLs** — no CORS or extra config needed.
+
+1. On Replit, click **Create Repl → Import from GitHub** and pick
+   `tusharsaini2004/applypilot-ai`. Choose the **Node.js** template.
+2. Open the **Secrets** tab (🔒) and add your Groq key as a secret:
+   - Key: `GROQ_API_KEY`
+   - Value: your real key from <https://console.groq.com/keys>
+
+   Secrets are injected as environment variables at runtime and are **never written to a file or
+   committed to Git** — so the key stays server-side only, exactly like local development.
+3. Click **Run**. The single configured command does everything:
+
+   ```bash
+   npm run start:prod      # = npm run build && npm start
+   ```
+
+   `npm install` (run automatically by Replit) installs the root, `server/` and `client/` deps via the
+   root `postinstall` script. `npm run build` builds the React app into `client/dist`, then
+   `npm start` boots Express, which serves the SPA **and** the `/api` routes on Replit's `PORT`
+   (bound to `0.0.0.0`). Open the **Webview** to use the app.
+
+To deploy a permanent version, click **Deploy**. The `.replit` file already defines the deployment
+steps:
+
+```toml
+[deployment]
+build = ["sh", "-c", "npm install && npm run build"]
+run   = ["sh", "-c", "npm start"]
+```
+
+Optional Replit Secrets (all have sensible defaults — see `server/.env.example`):
+
+| Secret                | Purpose                                                        |
+| --------------------- | -------------------------------------------------------------- |
+| `GROQ_API_KEY`        | **Required** — your Groq API key.                              |
+| `GROQ_MODEL`          | Override the default model (`openai/gpt-oss-120b`).            |
+| `TRUST_PROXY`         | Set to `true` behind Replit's proxy so rate limiting sees real client IPs. |
+| `RATE_LIMIT_MAX` / `AI_RATE_LIMIT_MAX` | Tune the per-IP rate limits.               |
+
+> `PORT` is set automatically by Replit — **do not** hard-code it, and never put `GROQ_API_KEY` in a
+> file. Local development is unaffected: run the server and Vite dev server separately as described
+> above, and the client will target the local API automatically.
+
+### Split hosting (frontend and backend on separate hosts)
+
+Prefer to host the two parts independently? Follow the two sections below.
+
+#### Frontend (static hosting)
 
 Build the client and deploy the `dist/` folder to any static host.
 
@@ -305,7 +368,7 @@ Set the frontend environment variable so it points at your deployed API:
 VITE_API_URL=https://your-backend-url
 ```
 
-### Backend (Node host)
+#### Backend (Node host)
 
 Deploy the `server/` folder to any Node host (Render, Railway, Fly.io, a VPS, ...).
 
@@ -326,7 +389,7 @@ CLIENT_ORIGIN=https://your-frontend-url
 > `CLIENT_ORIGIN` must match the deployed frontend origin exactly (protocol + host), or the browser
 > will block the API calls with a CORS error.
 
-### Going live checklist
+#### Going live checklist
 
 - [ ] Push the repo to GitHub (`.env` is git-ignored — **never commit real keys**).
 - [ ] Deploy the backend and copy its public URL.
@@ -346,6 +409,8 @@ CLIENT_ORIGIN=https://your-frontend-url
 | CORS error in the browser console  | Set `CLIENT_ORIGIN` in `server/.env` to your frontend URL (default `http://localhost:5174`).             |
 | `EADDRINUSE` on startup            | Port 8788 is taken. Change `PORT` in `server/.env` and set `VITE_API_URL` in `client/.env` to match.     |
 | Deep link 404s after deploy        | Ensure SPA rewrites are active (`vercel.json` / `_redirects`) so all paths serve `index.html`.           |
+| Replit: **Add Groq key** badge     | Add `GROQ_API_KEY` in Replit **Secrets** (not a file), then restart the Repl.                            |
+| Replit: app server not reachable   | Run the single command `npm run start:prod`; the server binds `0.0.0.0` on Replit's `PORT`.             |
 
 ---
 
